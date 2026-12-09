@@ -7,6 +7,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #include <common/bl_common.h>
 #include <common/debug.h>
@@ -121,6 +122,90 @@ uint32_t trdc_fuse_read(uint8_t word_index)
 	return 0;
 }
 
+/* Domain ID of the Cortex-A55 cores in the TRDC configuration above. */
+#define TRDC_A55_DID	3U
+
+static const char *const trdc_cfg_names[] = {
+	"TRDC_A (AONMIX)", "TRDC_W (WAKEUPMIX)", "TRDC_N (NICMIX)",
+};
+
+/*
+ * Base address of memory region checker (MRC) mrc_x of a TRDC, laid out
+ * as in drivers/nxp/trdc/imx_trdc.c: all memory block checkers (MBCs)
+ * first, 0x2000 bytes each, then the MRCs, 0x1000 bytes each.
+ */
+static uintptr_t trdc_log_mrc_base(uintptr_t trdc_base, uint32_t mrc_x)
+{
+	uint32_t hwcfg0 = mmio_read_32(trdc_base +
+		offsetof(struct trdc_mgr, trdc_hwcfg0));
+
+	return trdc_base + 0x10000 + 0x2000 * MBC_NUM(hwcfg0) +
+		0x1000 * mrc_x;
+}
+
+/*
+ * Prints the regions that MRC mrc_x of a TRDC has for domain did, as read
+ * back from the hardware: address range, whether non-secure accesses are
+ * allowed, and the global access control (GLBAC) they use, with its lock
+ * bit.
+ */
+static void trdc_log_mrc_regions(const char *name, uintptr_t trdc_base,
+				 uint32_t mrc_x, uint32_t did)
+{
+	uintptr_t mrc = trdc_log_mrc_base(trdc_base, mrc_x);
+	struct mrc_rgn_dom *dom0 = (struct mrc_rgn_dom *)mrc;
+	struct mrc_rgn_dom *dom = &((struct mrc_rgn_dom *)mrc)[did];
+	uint32_t rgn_num = MRC_RGN_NUM(mmio_read_32(
+		(uintptr_t)&dom0->mrc_glbcfg[0]));
+	uint32_t r;
+
+	for (r = 0U; r < rgn_num && r < MRC_REG_ALL; r++) {
+		uint32_t w0 = mmio_read_32(
+			(uintptr_t)&dom->rgn_desc_words[r][0]);
+		uint32_t w1 = mmio_read_32(
+			(uintptr_t)&dom->rgn_desc_words[r][1]);
+		uint32_t glbac_id = w0 & 0x7U;
+		uint32_t glbac = mmio_read_32(
+			(uintptr_t)&dom0->memn_glbac[glbac_id]);
+
+		if ((w1 & 0x1U) == 0U) {
+			continue;
+		}
+		NOTICE("TRDC: %s MRC%u DID%u region %u: 0x%08x-0x%08x, %s, "
+		       "GLBAC%u = 0x%08x%s\n", name, mrc_x, did, r,
+		       w0 & ~0x3fffU, (w1 & ~0x3fffU) | 0x3fffU,
+		       (w1 & 0x10U) != 0U ? "non-secure allowed" :
+		       "secure only", glbac_id, glbac & GLBAC_SETTING_MASK,
+		       (glbac & GLBAC_LOCK_MASK) != 0U ? " (locked)" : "");
+	}
+}
+
+/* Prints a summary of the final TRDC setup, as read back from hardware. */
+static void trdc_log_summary(void)
+{
+	unsigned int i;
+
+	for (i = 0U; i < ARRAY_SIZE(trdc_cfg_info); i++) {
+		uintptr_t base = trdc_cfg_info[i].trdc_base;
+		uint32_t cr = mmio_read_32(base +
+			offsetof(struct trdc_mgr, trdc_cr));
+		uint32_t hwcfg0 = mmio_read_32(base +
+			offsetof(struct trdc_mgr, trdc_hwcfg0));
+
+		NOTICE("TRDC: %s at 0x%lx: %u MBCs (%s), %u MRCs (%s), "
+		       "%u MBC and %u MRC config entries\n",
+		       trdc_cfg_names[i], base,
+		       MBC_NUM(hwcfg0), (cr & BIT(14)) != 0U ? "on" : "off",
+		       MRC_NUM(hwcfg0), (cr & BIT(15)) != 0U ? "on" : "off",
+		       trdc_cfg_info[i].num_mbc_cfg,
+		       trdc_cfg_info[i].num_mrc_cfg);
+	}
+
+	/* The DRAM, as seen by the Cortex-A55 cores. */
+	trdc_log_mrc_regions(trdc_cfg_names[2], TRDC_N_BASE, 0U,
+			     TRDC_A55_DID);
+}
+
 void trdc_config(void)
 {
 	unsigned int i;
@@ -152,6 +237,8 @@ void trdc_config(void)
 	for (i = 0; i < ARRAY_SIZE(trdc_cfg_info); i++) {
 		trdc_try_lockup(&trdc_cfg_info[i]);
 	}
+
+	trdc_log_summary();
 
 	NOTICE("TRDC init done\n");
 }
