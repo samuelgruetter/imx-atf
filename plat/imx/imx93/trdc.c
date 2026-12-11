@@ -122,8 +122,12 @@ uint32_t trdc_fuse_read(uint8_t word_index)
 	return 0;
 }
 
-/* Domain ID of the Cortex-A55 cores in the TRDC configuration above. */
-#define TRDC_A55_DID	3U
+/*
+ * Domain IDs whose DRAM regions are logged: the Cortex-A55 cores (3), and
+ * the DMA masters uSDHC1 (5), uSDHC2 (6), eDMA (7), "SoC masters" (10)
+ * and USB (11), as in the comments of trdc_config.h.
+ */
+static const uint32_t trdc_log_dram_dids[] = { 3U, 5U, 6U, 7U, 10U, 11U };
 
 static const char *const trdc_cfg_names[] = {
 	"TRDC_A (AONMIX)", "TRDC_W (WAKEUPMIX)", "TRDC_N (NICMIX)",
@@ -201,9 +205,14 @@ static void trdc_log_summary(void)
 		       trdc_cfg_info[i].num_mrc_cfg);
 	}
 
-	/* The DRAM, as seen by the Cortex-A55 cores. */
-	trdc_log_mrc_regions(trdc_cfg_names[2], TRDC_N_BASE, 0U,
-			     TRDC_A55_DID);
+	NOTICE("TRDC: DRAM regions: %s\n", ADTF_TRDC_DRAM_SPLIT ?
+	       "ADTF split (Linux, TF-A, shared)" : "NXP original");
+
+	/* The DRAM, as seen by the Cortex-A55 cores and the DMA masters. */
+	for (i = 0U; i < ARRAY_SIZE(trdc_log_dram_dids); i++) {
+		trdc_log_mrc_regions(trdc_cfg_names[2], TRDC_N_BASE, 0U,
+				     trdc_log_dram_dids[i]);
+	}
 }
 
 void trdc_config(void)

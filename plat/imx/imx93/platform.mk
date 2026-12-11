@@ -62,3 +62,8 @@ BL32_BASE               ?=      0x96000000
 BL32_SIZE               ?=      0x02000000
 $(eval $(call add_define,BL32_BASE))
 $(eval $(call add_define,BL32_SIZE))
+
+# 1: split the DRAM into regions for Linux, TF-A and DMA (trdc_config.h).
+# 0: NXP's original configuration, all DRAM for everyone.
+ADTF_TRDC_DRAM_SPLIT	?=	1
+$(eval $(call add_define,ADTF_TRDC_DRAM_SPLIT))

@@ -388,6 +388,51 @@ struct trdc_mrc_config trdc_n_mrc[] = {
 	{ 0, 11, 2, DRAM_MEM_2_START, DRAM_MEM_2_SIZE, 0, false }, /* MRC0 DRAM for USB DID11 */
 
 };
+#elif ADTF_TRDC_DRAM_SPLIT
+/*
+ * ADTF (Agentic Development of Trustworthy Firmware) split of the DRAM,
+ * see doc/running-images-on-imx93-frdm-board.md in the ADTF repository:
+ *
+ * 0x80000000-0x95ffffff  Linux only
+ * 0x96000000-0x97ffffff  TF-A, secure accesses only
+ * 0x98000000-0xbfffffff  Linux only
+ * 0xc0000000-0xffffffff  shared by Linux and the DMA masters (Ethos-U and
+ *                        CMA areas, Linux's restricted DMA pool, and
+ *                        U-Boot, which relocates itself to the top)
+ *
+ * The Cortex-A55 (DID3) can access all of it, the DMA masters (DID5, 6, 7,
+ * 10, 11) only the shared region. The other domains keep all of the DRAM.
+ * Accesses that hit no region are denied.
+ */
+#define ADTF_DRAM_LINUX_LOW_START	0x80000000U
+#define ADTF_DRAM_LINUX_LOW_SIZE	0x16000000U
+#define ADTF_DRAM_ATF_START		0x96000000U
+#define ADTF_DRAM_ATF_SIZE		0x02000000U
+#define ADTF_DRAM_LINUX_HIGH_START	0x98000000U
+#define ADTF_DRAM_LINUX_HIGH_SIZE	0x28000000U
+#define ADTF_DRAM_SHARED_START		0xc0000000U
+#define ADTF_DRAM_SHARED_SIZE		0x40000000U
+
+struct trdc_mrc_config trdc_n_mrc[] = {
+	{ 0, 0, 0, 0x80000000, 0x80000000, 0, false }, /* MRC0 DRAM for S400 DID0 */
+	{ 0, 1, 0, 0x80000000, 0x80000000, 0, false }, /* MRC0 DRAM for MTR DID1 */
+	{ 0, 2, 0, 0x80000000, 0x80000000, 0, true }, /* MRC0 DRAM for M33 DID2 */
+	{ 0, 8, 0, 0x80000000, 0x80000000, 1, false }, /* MRC0 DRAM for Coresight, Testport DID8 */
+	{ 0, 9, 0, 0x80000000, 0x80000000, 1, false }, /* MRC0 DRAM for DAP DID9 */
+
+	/* Cortex-A55 DID3 */
+	{ 0, 3, 0, ADTF_DRAM_LINUX_LOW_START, ADTF_DRAM_LINUX_LOW_SIZE, 1, false },
+	{ 0, 3, 1, ADTF_DRAM_ATF_START, ADTF_DRAM_ATF_SIZE, 1, true },
+	{ 0, 3, 2, ADTF_DRAM_LINUX_HIGH_START, ADTF_DRAM_LINUX_HIGH_SIZE, 1, false },
+	{ 0, 3, 3, ADTF_DRAM_SHARED_START, ADTF_DRAM_SHARED_SIZE, 1, false },
+
+	/* DMA masters: only the shared region */
+	{ 0, 5, 0, ADTF_DRAM_SHARED_START, ADTF_DRAM_SHARED_SIZE, 0, false }, /* USDHC1 DID5 */
+	{ 0, 6, 0, ADTF_DRAM_SHARED_START, ADTF_DRAM_SHARED_SIZE, 0, false }, /* USDHC2 DID6 */
+	{ 0, 7, 0, ADTF_DRAM_SHARED_START, ADTF_DRAM_SHARED_SIZE, 0, false }, /* eDMA DID7 */
+	{ 0, 10, 0, ADTF_DRAM_SHARED_START, ADTF_DRAM_SHARED_SIZE, 0, false }, /* SoC masters DID10 */
+	{ 0, 11, 0, ADTF_DRAM_SHARED_START, ADTF_DRAM_SHARED_SIZE, 0, false }, /* USB DID11 */
+};
 #else
 struct trdc_mrc_config trdc_n_mrc[] = {
 	{ 0, 0, 0, 0x80000000, 0x80000000, 0, false }, /* MRC0 DRAM for S400 DID0 */
