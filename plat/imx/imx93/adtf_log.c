@@ -13,6 +13,8 @@
 #define ADTF_DESC_TYPE_MASK	ULL(0x3)
 #define ADTF_DESC_TABLE		ULL(0x3)
 #define ADTF_DESC_ADDR_MASK	ULL(0x0000fffffffff000)
+/* A base table smaller than a page is aligned only to its own size. */
+#define ADTF_TTBR_BADDR_MASK	ULL(0x0000fffffffffffe)
 
 static void adtf_log_sysreg(const char *name, uint64_t value)
 {
@@ -70,6 +72,6 @@ void adtf_log_el3_mmu(void)
 
 	NOTICE("ADTF-LOG XLAT-BASE level %u, %u entries\n", level,
 	       1U << base_bits);
-	adtf_log_xlat_table(read_ttbr0_el3() & ADTF_DESC_ADDR_MASK, level,
+	adtf_log_xlat_table(read_ttbr0_el3() & ADTF_TTBR_BADDR_MASK, level,
 			    1U << base_bits);
 }
