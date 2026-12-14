@@ -19,6 +19,7 @@
 #include <lib/xlat_tables/xlat_tables_v2.h>
 #include <plat/common/platform.h>
 
+#include <adtf_log.h>
 #include <ele_api.h>
 #include <dram.h>
 #include <imx8_lpuart.h>
@@ -145,6 +146,10 @@ void bl31_plat_arch_setup(void)
 
 	setup_page_tables(bl_regions, imx_mmap);
 	enable_mmu_el3(0);
+
+	if (ADTF_TRDC_LOG) {
+		adtf_log_el3_mmu();
+	}
 
 	/* trdc must be initialized */
 	trdc_config();

@@ -12,6 +12,9 @@
 #include <common/debug.h>
 #include <drivers/nxp/trdc/imx_trdc.h>
 #include <lib/mmio.h>
+#if ADTF_TRDC_LOG
+#include <drivers/nxp/trdc/adtf_trdc_log.h>
+#endif
 
 
 int trdc_mda_set_cpu(uintptr_t trdc_base, uint32_t mda_inst,

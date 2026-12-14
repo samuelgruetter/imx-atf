@@ -13,6 +13,9 @@
 #include <common/debug.h>
 #include <lib/mmio.h>
 #include <platform_def.h>
+#if ADTF_TRDC_LOG
+#include <drivers/nxp/trdc/adtf_trdc_log.h>
+#endif
 
 #include "trdc_config.h"
 
@@ -221,6 +224,10 @@ void trdc_config(void)
 
 	trdc_fuse_init();
 
+	if (ADTF_TRDC_LOG) {
+		NOTICE("ADTF-LOG TRDC-BEGIN\n");
+	}
+
 	/* Set MTR to DID1 */
 	trdc_mda_set_noncpu(TRDC_A_BASE, 4, false, 0x2, 0x2, 0x1, false);
 
@@ -245,6 +252,10 @@ void trdc_config(void)
 	/* Try to lock up TRDC MBC/MRC according to user settings from config table */
 	for (i = 0; i < ARRAY_SIZE(trdc_cfg_info); i++) {
 		trdc_try_lockup(&trdc_cfg_info[i]);
+	}
+
+	if (ADTF_TRDC_LOG) {
+		NOTICE("ADTF-LOG TRDC-END\n");
 	}
 
 	trdc_log_summary();
